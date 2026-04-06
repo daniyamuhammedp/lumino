@@ -1,0 +1,157 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  phone     String?  @unique
+  password  String
+  name      String?
+  role      Role     @default(STUDENT)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tasks           Task[]          @relation("AssignedTasks")
+  createdTasks    Task[]          @relation("CreatedTasks")
+  goals           Goal[]
+  focusSessions   FocusSession[]
+  events          Event[]
+  dailyActivities DailyActivity[]
+  submissions     Submission[]
+  attendanceRecords AttendanceRecord[]
+  createdSessions   AttendanceSession[] @relation("CreatedSessions")
+}
+
+model Task {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  status      String   @default("TODO") // TODO, IN_PROGRESS, DONE, SUBMITTED
+  dueDate     DateTime?
+  userId      String?  // Assigned student
+  user        User?    @relation("AssignedTasks", fields: [userId], references: [id])
+  creatorId   String?  // Teacher who created it
+  creator     User?    @relation("CreatedTasks", fields: [creatorId], references: [id])
+  subjectId   String?
+  subject     Subject? @relation(fields: [subjectId], references: [id])
+  submission  Submission?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Subject {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  tasks       Task[]
+  activities  DailyActivity[]
+  attendanceSessions AttendanceSession[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model AttendanceSession {
+  id          String   @id @default(uuid())
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id])
+  teacherId   String
+  teacher     User     @relation("CreatedSessions", fields: [teacherId], references: [id])
+  code        String   // 4-digit code for students to check-in
+  isActive    Boolean  @default(true)
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+  records     AttendanceRecord[]
+}
+
+model AttendanceRecord {
+  id          String   @id @default(uuid())
+  sessionId   String
+  session     AttendanceSession @relation(fields: [sessionId], references: [id])
+  studentId   String
+  student     User     @relation(fields: [studentId], references: [id])
+  status      String   @default("PRESENT") // PRESENT, LATE
+  timestamp   DateTime @default(now())
+
+  @@unique([sessionId, studentId])
+}
+
+model Submission {
+  id          String   @id @default(uuid())
+  taskId      String   @unique
+  task        Task     @relation(fields: [taskId], references: [id])
+  studentId   String
+  student     User     @relation(fields: [studentId], references: [id])
+  content     String?
+  fileUrl     String?
+  feedback    String?
+  grade       String?
+  submittedAt DateTime @default(now())
+}
+
+model Goal {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  targetDate  DateTime?
+  isCompleted Boolean  @default(false)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model FocusSession {
+  id        String   @id @default(uuid())
+  startTime DateTime
+  endTime   DateTime?
+  duration  Int?     // in seconds
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model Event {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  startDate   DateTime
+  endDate     DateTime
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model DailyActivity {
+  id        String   @id @default(uuid())
+  activity  String
+  duration  String?
+  startTime DateTime?
+  type      String   @default("ACTIVITY") // ACTIVITY, ROUTINE, MILESTONE
+  status    String   @default("COMPLETED")
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  subjectId String?
+  subject   Subject? @relation(fields: [subjectId], references: [id])
+  date      DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
